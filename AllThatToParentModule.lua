@@ -3,49 +3,41 @@
 --!optimize 2
 
 local TableInsert = table.insert
-local TableRemove = table.remove
-local TableFine = table.find
-local maxn = table.maxn
-local CoroCreate = coroutine.create
+local TableFind = table.find
 local CoroWrap = coroutine.wrap
-local CoroResume = coroutine.resume
-local CoroStatus = coroutine.status
-local OsDifftime = os.difftime
-local OsClock = os.clock
-local min = math.min
 
-local RunService = game:GetService("RunService")
 local module = {}
 
 local Pack:{{["part"]:Part,["parent"]:any}}={}
 local BulkPack:{{["parts"]:{Part},["parent"]:any}}={}
 
-module.BatchSize = 32*16
---[[Inserts an Part, & parent to be handled]]
+module.BatchSize = 32*32*2
+
 module.Insert = function(part:Part,parent:any):()
 	TableInsert(Pack,{["part"]=part,["parent"]=parent})
 end
 module.BulkInsert = function(part:{Part},parent:any):()
 	TableInsert(BulkPack,{["parts"]=part,["parent"]=parent})
 end
+
 local function Batch(LIST:{{["part"]:Part, ["parent"]:any}}):()
-	for i,v in pairs(LIST) do
+	for i,v in ipairs(LIST) do
 		v.part.Parent=v.parent
 	end
 end
 local function BulkBatch(Parents_:{[number]:any}, Blocks_:{[number]:{Part}}):()
-	for i:number, v:any in pairs(Parents_) do
-		for _:number, u:Part in pairs(Blocks_[i]) do
-			TableInsert(Pack,{["part"]=u,["parent"]=v})
+	for i:number, v:any in ipairs(Parents_) do
+		for _:number, u:Part in ipairs(Blocks_[i]) do
+			module.Insert(u,v)
 		end
 	end
 end
 
-local function HeatBeatFunction():()
+game:GetService("RunService").Heartbeat:Connect(function()
 	if #Pack>0 then
 		local DATA = {}
 		local c:number = 1
-		for i,v in pairs(Pack) do
+		for i,v in ipairs(Pack) do
 			DATA[i]=v
 			Pack[i], Pack[#Pack] = Pack[#Pack], nil
 			c+=1
@@ -57,11 +49,11 @@ local function HeatBeatFunction():()
 		local Blocks_:{[number]:{Part}} = {}
 		local CurrentI:number
 		local c:number = 1
-		for i:number,v:{["parts"]:{Part},["parent"]:any} in pairs(BulkPack) do
-			if not TableFine(Parents_, v.parent) then
+		for i:number,v:{["parts"]:{Part},["parent"]:any} in ipairs(BulkPack) do
+			if not TableFind(Parents_, v.parent) then
 				TableInsert(Parents_,v.parent)
 			end
-			CurrentI = TableFine(Parents_, v.parent)::number
+			CurrentI = TableFind(Parents_, v.parent)::number
 			Blocks_[CurrentI] = {}
 			for j:number, u:Part in pairs(v.parts) do
 				TableInsert(Blocks_[CurrentI], u)
@@ -73,9 +65,6 @@ local function HeatBeatFunction():()
 		end
 		CoroWrap(BulkBatch)(Parents_, Blocks_)
 	end
-end
-
-RunService.Heartbeat:Connect(HeatBeatFunction)
-RunService.Stepped:Connect(HeatBeatFunction)
+end)
 
 return module
